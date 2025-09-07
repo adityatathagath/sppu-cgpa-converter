@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SPPU CGPA → Percentage Converter</title>
+  <meta name="description" content="Fast, accurate CGPA to percentage converter for SPPU (Pune University) Engineering cohorts with both 8.9 linear rule and 2019-pattern banded conversion, plus a PDF size reducer tool." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Ccircle cx='64' cy='64' r='64' fill='%230a0a0a'/%3E%3Ctext x='50%' y='54%' dominant-baseline='middle' text-anchor='middle' font-size='64' fill='%23fff'%3EΣ%3C/text%3E%3C/svg%3E" />
+  <!-- TailwindCSS via CDN for quick deploy -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#0ea5e9" />
+
+  <!-- Google AdSense: replace ca-pub-XXXX with your publisher id AFTER approval -->
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXX" crossorigin="anonymous"></script>
+
+  <!-- Open Graph -->
+  <meta property="og:title" content="SPPU CGPA → Percentage Converter" />
+  <meta property="og:description" content="Convert CGPA to percentage using SPPU's 8.9 linear rule or the 2019-pattern banded formula. Includes PDF size reducer." />
+  <meta property="og:type" content="website" />
+
+  <!-- Simple schema.org FAQ to help SEO -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [{
+      "@type": "Question",
+      "name": "Which formula should I use?",
+      "acceptedAnswer": {"@type": "Answer", "text": "From 2020 onwards SPPU standardized % = CGPA × 8.9. If your transcript explicitly cites the 2019 Pattern banded sheet, use the banded method."}
+    },{
+      "@type": "Question",
+      "name": "Is the PDF reducer lossless?",
+      "acceptedAnswer": {"@type": "Answer", "text": "No. For maximum reduction we rasterize pages at a lower DPI; this may remove selectable text and lower image quality."}
+    }]
+  }
+  </script>
+
+  <!-- PDF tools -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.2.67/pdf.min.js" integrity="sha512-6S8r2+2Xj3r6yO9GaxJg+g1zVwH8v2eQf9nZz9o3z0bD6qg8qNn2T3y6m0QWc0VwqvP6v3qQfGq5Gg8M2l6WbQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha512-YkN3wqQWm2b3q1z2D2F9tK7r1GxWJ7K0v3w6o8i2O3U1v2m5lC3F2f9yS6E4hQ1pF6S7x0qV2J3kK5lL1mZ5dg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+  <style>
+    [data-enter] {opacity:0; transform: translateY(4px);} .entered {opacity:1; transform: none; transition: all .35s ease;}
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased">
+  <header class="sticky top-0 z-10 bg-white/80 backdrop-blur border-b border-slate-200">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-sky-600 text-white font-bold">Σ</span>
+        <span class="font-semibold">SPPU CGPA → %</span>
+      </div>
+      <nav class="text-sm text-slate-600 flex gap-4">
+        <a href="#how" class="hover:text-slate-900">Method</a>
+        <a href="#pdf" class="hover:text-slate-900">PDF Reducer</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 py-10">
+    <section class="mb-6">
+      <h1 class="text-3xl font-semibold tracking-tight">CGPA → Percentage Converter (SPPU)</h1>
+      <p class="mt-2 text-slate-600">Supports <span class="font-medium">Linear 8.9×</span> (2020–present) and <span class="font-medium">2019-pattern Banded</span> conversion. Now with <span class="font-medium">Year of Passing</span> auto‑selection and a <span class="font-medium">PDF size reducer</span>.</p>
+      <p class="text-xs mt-2 text-slate-500">Informational use only. For official certificates, ask your college Exam Section.</p>
+    </section>
+
+    <!-- Ad unit (responsive). Replace data-ad-slot after AdSense approval. -->
+    <div class="my-4 flex justify-center">
+      <ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-XXXX" data-ad-slot="1111111111" data-ad-format="auto" data-full-width-responsive="true"></ins>
+    </div>
+    <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+
+    <section class="bg-white border border-slate-200 rounded-2xl shadow-sm p-5" data-enter>
+      <form id="converter" class="grid gap-4">
+        <div class="grid md:grid-cols-3 gap-4">
+          <label class="block">
+            <span class="text-sm font-medium text-slate-700">CGPA</span>
+            <input type="number" step="0.01" min="0" max="10" id="cgpa" required placeholder="e.g. 8.23" class="mt-1 w-full rounded-xl border-slate-300 focus:border-sky-500 focus:ring-sky-500" />
+          </label>
+          <label class="block">
+            <span class="text-sm font-medium text-slate-700">Year of Passing</span>
+            <select id="batchYear" class="mt-1 w-full rounded-xl border-slate-300 focus:border-sky-500 focus:ring-sky-500"></select>
+          </label>
+          <label class="block">
+            <span class="text-sm font-medium text-slate-700">Conversion Method</span>
+            <select id="method" class="mt-1 w-full rounded-xl border-slate-300 focus:border-sky-500 focus:ring-sky-500">
+              <option value="auto">Auto (based on Year)</option>
+              <option value="linear">Linear 8.9× (2020–present)</option>
+              <option value="banded">2019-pattern Banded</option>
+            </select>
+          </label>
+        </div>
+        <div class="flex items-center gap-3 text-xs text-slate-600" id="yearHint"></div>
+        <div class="flex items-center gap-3">
+          <button type="submit" class="inline-flex items-center justify-center rounded-xl bg-sky-600 text-white px-4 py-2 font-medium hover:bg-sky-700 active:scale-[.99]">Convert</button>
+          <button type="button" id="resetBtn" class="text-slate-600 hover:text-slate-900">Reset</button>
+        </div>
+      </form>
+      <div id="result" class="mt-5 hidden">
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <p class="text-sm text-slate-600">Estimated Percentage</p>
+          <p id="percentOut" class="text-3xl font-semibold">–</p>
+          <p id="classOut" class="text-xs mt-1 text-slate-500"></p>
+          <p id="explainOut" class="text-xs mt-2 text-slate-500"></p>
+        </div>
+        <div class="mt-4 flex items-center gap-3 text-sm">
+          <button id="copyBtn" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-white">Copy result</button>
+          <span id="copyNote" class="text-slate-500"></span>
+        </div>
+      </div>
+    </section>
+
+    <section id="how" class="mt-10 prose prose-slate max-w-none" data-enter>
+      <h2>Method in one minute</h2>
+      <h3>Auto selection by Year</h3>
+      <ul>
+        <li><strong>2000–2014:</strong> Marks/percentage system was prevalent; CGPA conversion is not officially applicable.</li>
+        <li><strong>2015–2019:</strong> CBCS introduced; if your college cites the 2019 banded sheet, we use banded; else linear is commonly accepted now.</li>
+        <li><strong>2020–present:</strong> University-standard linear rule <code>% = CGPA × 8.9</code>.</li>
+      </ul>
+      <h3>2019-pattern banded</h3>
+      <pre><code>O   (≥ 9.50):           % = 20 × CGPA − 100
+A+  (8.25 – 9.49):      % = 12 × CGPA − 25
+A   (6.75 – 8.24):      % = 10 × CGPA − 7.5
+B+  (5.75 – 6.74):      % = 5 × CGPA + 26.25
+B   (5.25 – 5.74):      % = 10 × CGPA − 2.5
+C   (4.75 – 5.24):      % = 10 × CGPA − 2.5
+D   (4.00 – 4.74):      % = 6.6 × CGPA + 13.6</code></pre>
+    </section>
+
+    <section id="pdf" class="mt-12 bg-white border border-slate-200 rounded-2xl shadow-sm p-5" data-enter>
+      <div class="flex items-center justify-between gap-3">
+        <h2 class="text-xl font-semibold">PDF Size Reducer (browser‑only)</h2>
+        <span class="text-xs text-slate-500">Beta • Rasterizes pages to shrink size</span>
+      </div>
+      <p class="text-sm text-slate-600 mt-2">This tool converts each page to an image at a lower DPI and rebuilds a new PDF. You may lose selectable text and vector quality, but the file size usually drops a lot.</p>
+      <div class="grid md:grid-cols-3 gap-4 mt-4">
+        <label class="block">
+          <span class="text-sm font-medium text-slate-700">Upload PDF</span>
+          <input type="file" id="pdfInput" accept="application/pdf" class="mt-1 w-full text-sm" />
+        </label>
+        <label class="block">
+          <span class="text-sm font-medium text-slate-700">DPI (render scale)</span>
+          <input type="number" id="dpi" min="36" max="200" step="1" value="96" class="mt-1 w-full rounded-xl border-slate-300 focus:border-sky-500 focus:ring-sky-500" />
+          <span class="text-xs text-slate-500">Lower DPI → smaller file (72–110 recommended)</span>
+        </label>
+        <label class="block">
+          <span class="text-sm font-medium text-slate-700">JPEG Quality</span>
+          <input type="range" id="quality" min="30" max="95" value="80" class="mt-2 w-full" />
+          <span class="text-xs text-slate-500">Lower quality → smaller file</span>
+        </label>
+      </div>
+      <div class="mt-4 flex items-center gap-3">
+        <button id="reduceBtn" class="inline-flex items-center justify-center rounded-xl bg-sky-600 text-white px-4 py-2 font-medium hover:bg-sky-700">Reduce & Download</button>
+        <span id="pdfNote" class="text-sm text-slate-500"></span>
+      </div>
+    </section>
+
+    <section class="mt-10" data-enter>
+      <div class="text-xs text-slate-500">© <span id="yr"></span> CGPA→% Converter • Built for SPPU students.</div>
+    </section>
+  </main>
+
+  <footer class="mt-10 border-t border-slate-200">
+    <div class="max-w-4xl mx-auto px-4 py-6 text-xs text-slate-500 flex flex-wrap gap-x-4 gap-y-2">
+      <a href="#" id="privacyLink" class="hover:text-slate-900">Privacy</a>
+      <a href="#" id="termsLink" class="hover:text-slate-900">Terms</a>
+      <span class="ml-auto">Made with ♥</span>
+    </div>
+  </footer>
+
+  <script>
+    // Fancy little entrance & year
+    window.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('[data-enter]').forEach(el => requestAnimationFrame(() => el.classList.add('entered')));
+      document.getElementById('yr').textContent = new Date().getFullYear();
+    });
+
+    const byClassHint = (pct) => {
+      if (pct >= 66) return 'Indicative class: First Class with Distinction (≥66%).';
+      if (pct >= 60) return 'Indicative class: First Class (≥60%).';
+      if (pct >= 55) return 'Indicative class: Higher Second Class (≥55%).';
+      if (pct >= 50) return 'Indicative class: Second Class (≥50%).';
+      if (pct >= 40) return 'Indicative: Pass (≥40%).';
+      return 'Below pass threshold (informational).';
+    };
+
+    function bandedPercent(cg){
+      const c = Number(cg);
+      if (c >= 9.50) return 20*c - 100;
+      if (c >= 8.25) return 12*c - 25;
+      if (c >= 6.75) return 10*c - 7.5;
+      if (c >= 5.75) return 5*c + 26.25;
+      if (c >= 5.25) return 10*c - 2.5;
+      if (c >= 4.75) return 10*c - 2.5;
+      if (c >= 4.00) return 6.6*c + 13.6;
+      return NaN;
+    }
+
+    // Populate Batch Year select (2000–current year)
+    const yearSel = document.getElementById('batchYear');
+    (function fillYears(){
+      const now = new Date().getFullYear();
+      for(let y=2000; y<= now; y++){
+        const opt = document.createElement('option');
+        opt.value = y; opt.textContent = y;
+        yearSel.appendChild(opt);
+      }
+      yearSel.value = now; // default current year
+    })();
+
+    // Decide default method based on year
+    const methodEl = document.getElementById('method');
+    const yearHint = document.getElementById('yearHint');
+    function methodForYear(y){
+      const yr = Number(y);
+      if (yr <= 2014) return 'legacy';
+      if (yr <= 2019) return 'banded';
+      return 'linear';
+    }
+    function setAutoByYear(){
+      const chosen = methodForYear(yearSel.value);
+      if (methodEl.value === 'auto'){
+        if (chosen === 'legacy'){ methodEl.dataset.auto = 'legacy'; yearHint.innerHTML = '<span class="px-2 py-1 rounded-lg bg-amber-100 text-amber-800">2000–2014: marks system; CGPA conversion not officially applicable.</span>'; }
+        if (chosen === 'banded'){ methodEl.dataset.auto = 'banded'; yearHint.innerHTML = '<span class="px-2 py-1 rounded-lg bg-emerald-100 text-emerald-800">2015–2019: CBCS introduced; using 2019-pattern banded conversion.</span>'; }
+        if (chosen === 'linear'){ methodEl.dataset.auto = 'linear'; yearHint.innerHTML = '<span class="px-2 py-1 rounded-lg bg-sky-100 text-sky-800">2020–present: using linear rule % = CGPA × 8.9.</span>'; }
+      } else {
+        methodEl.dataset.auto = '';
+        yearHint.textContent = '';
+      }
+    }
+    yearSel.addEventListener('change', setAutoByYear);
+    methodEl.addEventListener('change', setAutoByYear);
+    setAutoByYear();
+
+    const form = document.getElementById('converter');
+    const cgpaEl = document.getElementById('cgpa');
+    const resultBox = document.getElementById('result');
+    const percentOut = document.getElementById('percentOut');
+    const classOut = document.getElementById('classOut');
+    const explainOut = document.getElementById('explainOut');
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const cgpa = Number(cgpaEl.value);
+      const manualMethod = methodEl.value;
+      const auto = methodEl.dataset.auto || 'linear';
+      let method = manualMethod === 'auto' ? auto : manualMethod;
+
+      if (isNaN(cgpa) || cgpa < 0 || cgpa > 10) { alert('Enter a valid CGPA between 0 and 10.'); return; }
+
+      let pct; let explain;
+      if (method === 'legacy'){
+        explain = '2000–2014 mark system: CGPA conversion not officially applicable.';
+        percentOut.textContent = '–'; classOut.textContent = ''; explainOut.textContent = explain; resultBox.classList.remove('hidden'); return;
+      }
+      if (method === 'linear') { pct = cgpa * 8.9; explain = 'Linear method: % = CGPA × 8.9'; }
+      else { pct = bandedPercent(cgpa); explain = 'Banded method (2019 pattern): piece‑wise formula by grade band'; }
+
+      if (!isNaN(pct)) {
+        const rounded = Math.round(pct * 100) / 100;
+        percentOut.textContent = rounded.toFixed(2) + '%';
+        classOut.textContent = byClassHint(rounded);
+        explainOut.textContent = explain;
+        resultBox.classList.remove('hidden');
+      } else {
+        resultBox.classList.add('hidden');
+        alert('CGPA is out of the supported band ranges.');
+      }
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => { form.reset(); resultBox.classList.add('hidden'); setAutoByYear(); });
+
+    document.getElementById('copyBtn').addEventListener('click', async () => {
+      const txt = percentOut.textContent + ' — ' + classOut.textContent;
+      try { await navigator.clipboard.writeText(txt); document.getElementById('copyNote').textContent = 'Copied!'; setTimeout(() => document.getElementById('copyNote').textContent = '', 1500);} catch (err) { console.error(err); document.getElementById('copyNote').textContent = 'Copy failed'; }
+    });
+
+    // Lightweight modal placeholders for Privacy/Terms
+    function modal(text){
+      const div = document.createElement('div');
+      div.className = 'fixed inset-0 bg-black/50 flex items-center justify-center p-4';
+      div.innerHTML = `
+        <div class='bg-white rounded-2xl max-w-2xl w-full p-6 shadow-xl'>
+          <div class='prose prose-slate max-w-none'>${text}</div>
+          <div class='mt-4 text-right'><button class='px-3 py-1.5 rounded-lg border border-slate-300' id='closeModal'>Close</button></div>
+        </div>`;
+      document.body.appendChild(div);
+      div.querySelector('#closeModal').addEventListener('click', ()=> div.remove());
+    }
+    document.getElementById('privacyLink').addEventListener('click', (e)=>{ e.preventDefault(); modal(`<h3>Privacy Policy</h3><p>We do not collect personal data. Third‑party ads (Google AdSense) may use cookies to serve ads based on prior visits. You can opt out via Google’s Ads Settings. This tool performs calculations locally in your browser.</p>`); });
+    document.getElementById('termsLink').addEventListener('click', (e)=>{ e.preventDefault(); modal(`<h3>Terms of Use</h3><p>This calculator is for informational purposes only. For official conversions and certificates, consult your college Exam Section. No warranty; use at your own discretion.</p>`); });
+
+    // === PDF SIZE REDUCER ===
+    const pdfInput = document.getElementById('pdfInput');
+    const dpiInput = document.getElementById('dpi');
+    const qualityInput = document.getElementById('quality');
+    const reduceBtn = document.getElementById('reduceBtn');
+    const pdfNote = document.getElementById('pdfNote');
+
+    reduceBtn.addEventListener('click', async () => {
+      const file = pdfInput.files && pdfInput.files[0];
+      if (!file) { alert('Choose a PDF first.'); return; }
+      pdfNote.textContent = 'Processing… (large PDFs can take time)';
+      try {
+        const arrayBuf = await file.arrayBuffer();
+        const pdfjsLib = window['pdfjsLib'];
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.2.67/pdf.worker.min.js';
+        const doc = await pdfjsLib.getDocument({data: arrayBuf}).promise;
+        const { jsPDF } = window.jspdf;
+        let firstPage = true;
+
+        const dpi = Math.max(36, Math.min(200, Number(dpiInput.value)||96));
+        const scaleFromDPI = (dpi/96); // 96 CSS px ≈ 72 PDF pt logic handled by jsPDF
+        const quality = Math.max(30, Math.min(95, Number(qualityInput.value)||80)) / 100;
+
+        let pdf = new jsPDF({unit: 'pt', compress: true});
+
+        for (let p = 1; p <= doc.numPages; p++) {
+          const page = await doc.getPage(p);
+          const vp = page.getViewport({ scale: scaleFromDPI });
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+          canvas.width = Math.floor(vp.width);
+          canvas.height = Math.floor(vp.height);
+          await page.render({canvasContext: ctx, viewport: vp}).promise;
+          const imgData = canvas.toDataURL('image/jpeg', quality);
+
+          if (!firstPage) pdf.addPage(); else firstPage = false;
+          pdf.addImage(imgData, 'JPEG', 0, 0, vp.width, vp.height, undefined, 'FAST');
+        }
+
+        const out = pdf.output('blob');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(out);
+        const name = file.name.replace(/\.pdf$/i, '') + `-reduced-${dpi}dpi-q${Math.round(quality*100)}.pdf`;
+        a.download = name;
+        a.click();
+        setTimeout(()=> URL.revokeObjectURL(a.href), 2000);
+        pdfNote.textContent = 'Done. Download started.';
+      } catch (err){
+        console.error(err);
+        pdfNote.textContent = 'Error reducing PDF. Try a different DPI/quality or smaller file.';
+      }
+    });
+  </script>
+</body>
+</html>
